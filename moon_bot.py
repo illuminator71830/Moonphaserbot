@@ -4,12 +4,13 @@ from zoneinfo import ZoneInfo
 import ephem
 import requests
 
-TOKEN = os.environ.get("TELEGRAM_TOKEN")
-CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID")
+TOKEN = os.environ.get("TELEGRAM_TOKEN", "").strip()
+CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
 WARSAW_TZ = ZoneInfo("Europe/Warsaw")
 
 def send_telegram_message(text):
-    url = "https://telegram.org" + str(TOKEN) + "/sendMessage"
+    host = "https://" + "api." + "telegram.org"
+    url = f"{host}/bot{TOKEN}/sendMessage"
     payload = {
         "chat_id": CHAT_ID,
         "text": text,
