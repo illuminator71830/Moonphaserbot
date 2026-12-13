@@ -6,7 +6,9 @@ import requests
 
 TOKEN = os.environ.get("TELEGRAM_TOKEN", "").strip()
 CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+EVENT_NAME = os.environ.get("GITHUB_EVENT_NAME", "")
 WARSAW_TZ = ZoneInfo("Europe/Warsaw")
+TARGET_PL_HOUR = 19  # Stała godzina wysyłki według czasu w Polsce (19:00)
 
 def send_telegram_message(text):
     host = "https://" + "api." + "telegram.org"
@@ -37,6 +39,12 @@ def format_countdown(target_dt, now_dt):
         return f"za {days} dni, {hours} godz. i {minutes} min"
     return f"za {hours} godz. i {minutes} min"
 
+def get_next_scheduled_update(now_pl):
+    next_run = now_pl.replace(hour=TARGET_PL_HOUR, minute=0, second=0, microsecond=0)
+    if now_pl >= next_run - datetime.timedelta(minutes=5):
+        next_run += datetime.timedelta(days=1)
+    return next_run
+
 def get_current_phase_info(now_pl, illumination, prev_new, next_new, prev_full, next_full):
     if abs((now_pl - prev_full).total_seconds()) <= 43200 or abs((next_full - now_pl).total_seconds()) <= 43200 or illumination >= 99.2:
         return "🌕", "Pełnia"
@@ -63,6 +71,11 @@ def get_current_phase_info(now_pl, illumination, prev_new, next_new, prev_full, 
 def run_bot():
     now_utc = datetime.datetime.now(datetime.timezone.utc)
     now_pl = now_utc.astimezone(WARSAW_TZ)
+
+    # Jeśli uruchomienie z harmonogramu (cron), sprawdzamy czy w Polsce jest godzina 19:xx
+    if EVENT_NAME == "schedule" and now_pl.hour != TARGET_PL_HOUR:
+        print(f"Pomijam wysyłkę — w Polsce jest godz. {now_pl.strftime('%H:%M')} (czekam na {TARGET_PL_HOUR}:00).")
+        return
 
     moon = ephem.Moon(now_utc)
     illumination = moon.phase
@@ -92,6 +105,7 @@ def run_bot():
 
     last_event_dt, last_event_name = max(past_events, key=lambda x: x[0])
     next_event_dt, next_event_name = min(future_events, key=lambda x: x[0])
+    next_update_pl = get_next_scheduled_update(now_pl)
 
     emoji, phase_name = get_current_phase_info(
         now_pl, illumination, p_new, n_new, p_full, n_full
@@ -107,11 +121,13 @@ def run_bot():
         f"⏳ Odliczanie: *{format_countdown(next_event_dt, now_pl)}*\n\n"
         f"📅 *Najbliższe główne zjawiska:*\n"
         f"• 🌕 Pełnia: {format_dt(n_full)} ({format_countdown(n_full, now_pl)})\n"
-        f"• 🌑 Nów: {format_dt(n_new)} ({format_countdown(n_new, now_pl)})"
+        f"• 🌑 Nów: {format_dt(n_new)} ({format_countdown(n_new, now_pl)})\n\n"
+        f"🔔 *Następna aktualizacja:*\n"
+        f"{format_dt(next_update_pl)} ({format_countdown(next_update_pl, now_pl)})"
     )
 
     send_telegram_message(message)
-    print("Raport księżycowy wysłany pomyślnie!")
+    print("Raport księżycowy wysłany pomyślnie według czasu polskiego!")
 
 if __name__ == "__main__":
     run_bot()
