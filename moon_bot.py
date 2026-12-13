@@ -9,7 +9,7 @@ CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID")
 WARSAW_TZ = ZoneInfo("Europe/Warsaw")
 
 def send_telegram_message(text):
-    url = f"https://telegram.org{TOKEN}/sendMessage"
+    url = "https://telegram.org" + str(TOKEN) + "/sendMessage"
     payload = {
         "chat_id": CHAT_ID,
         "text": text,
